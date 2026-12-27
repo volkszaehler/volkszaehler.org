@@ -83,6 +83,9 @@ trait InterpreterCoordinatorTrait {
 
 		// create first timestmap as min from interpreters
 		foreach ($this->interpreters as $interpreter) {
+			// skip inputs without data in the period, their from is the last reading before it
+			if ($interpreter->getRowCount() <= 1) continue;
+
 			$value = $interpreter->getFrom();
 			$from = min($from ?? $value, $value);
 		}

@@ -415,6 +415,47 @@ class VirtualTest extends Middleware
 			$this->deleteChannel($uuid);
 		}
 	}
+
+	/**
+	 * An input without data in the requested period must not extend the first interval
+	 */
+	function testVirtualChannelConsumptionInactiveInput() {
+		$in1 = $this->createChannel('Sensor', 'powersensor');
+		$in2 = $this->createChannel('Sensor', 'powersensor');
+		$out = $this->createChannel('Virtual', 'virtualconsumption', [
+			'unit' => 'foo',
+			'in1' => $in1,
+			'in2' => $in2,
+			'rule' => 'in1()+in2()'
+		]);
+
+		$hour = 3600 * 1000;
+		$this->addData([
+			// in1 ends long before the requested period
+			$in1 => [0 => 0, $hour => 0],
+			$in2 => [
+				100 * $hour => 1000,
+				101 * $hour => 1000,
+				102 * $hour => 1000,
+				103 * $hour => 1000
+			]
+		]);
+
+		foreach ([null, 'hour'] as $group) {
+			$vi = $this->createInterpreter($out, 101 * $hour, 103 * $hour, null, $group);
+			$ref = $this->createInterpreter($in2, 101 * $hour, 103 * $hour, null, $group);
+			$this->getInterpreterResult($vi);
+			$this->getInterpreterResult($ref);
+
+			$this->assertEquals($ref->getFrom(), $vi->getFrom(), "From mismatch");
+			$this->assertEquals($ref->getConsumption(), $vi->getConsumption(), "Consumption mismatch");
+		}
+
+		// delete
+		foreach ([$in1, $in2, $out] as $uuid) {
+			$this->deleteChannel($uuid);
+		}
+	}
 }
 
 ?>
